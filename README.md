@@ -72,6 +72,24 @@ or as an element of a list literal.
 The server only listens on `127.0.0.1`, rejects requests with a foreign `Host` header and only
 writes to the one script it was started with.
 
+## Claude Code skill `moodle-exam`
+
+[`skill/moodle-exam/`](skill/moodle-exam) is the [Claude Code](https://claude.com/claude-code)
+skill that writes the generator scripts in the first place, from exam material (Markdown/PDF
+exams, notebooks, a topic). It includes the `moodle_xml.py` helper library with the question
+builders, a validator, and a template. Its section „Skriptaufbau" lays the scripts out so that
+`mqedit` can turn as much as possible into form fields.
+
+Install it by copying the folder into your skills directory:
+
+```bash
+cp -R skill/moodle-exam ~/.claude/skills/
+```
+
+The template and SKILL.md refer to the helper library at
+`~/.claude-pabs/skills/moodle-exam/scripts`. If your skills are somewhere else, change that
+path. Exam folder conventions and example paths in SKILL.md match the author's repositories.
+
 ## Development
 
 ```bash
