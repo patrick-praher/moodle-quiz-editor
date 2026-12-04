@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodle Quiz Editor</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #677085; --line: #dde1e8;
+  --accent: #2759c4; --accent-ink: #fff; --ok: #1f7a46; --ok-bg: #e5f4ea; --bad: #b3261e;
+  --bad-bg: #fbe9e7; --warn: #8a5a00; --warn-bg: #fff4d6; --sel: #e8eefb; --code: #f1f3f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171d; --panel: #1c2028; --ink: #e4e7ee; --muted: #959cad; --line: #2e3440;
+    --accent: #7ea2ff; --accent-ink: #0d1220; --ok: #6fd39a; --ok-bg: #173323; --bad: #ff8a80;
+    --bad-bg: #3a1c1a; --warn: #f3c66b; --warn-bg: #3a2f14; --sel: #232c40; --code: #232833;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column; }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.small { padding: 1px 7px; font-size: 12px; }
+button.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+input[type=text], textarea, select { font: inherit; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 100%; }
+textarea { resize: vertical; min-height: 34px; }
+textarea.code, input.code { font: 12.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code); }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dirty-field { border-color: var(--warn) !important; }
+
+header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel);
+  border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header .file { font-weight: 600; }
+header .path { color: var(--muted); font-size: 12px; }
+.spacer { flex: 1; }
+.pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; background: var(--code); color: var(--muted); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+#banner { padding: 8px 14px; background: var(--bad-bg); color: var(--bad); border-bottom: 1px solid var(--line);
+  display: flex; gap: 10px; align-items: center; white-space: pre-wrap; }
+#banner.warn { background: var(--warn-bg); color: var(--warn); }
+#banner[hidden] { display: none; }
+
+main { flex: 1; display: grid; grid-template-columns: 270px minmax(360px, 1fr) minmax(320px, 0.9fr); min-height: 0; }
+main > * { overflow: auto; min-height: 0; }
+nav { border-right: 1px solid var(--line); background: var(--panel); padding: 6px 0; }
+nav .cat { padding: 10px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+nav .item { display: flex; gap: 8px; padding: 6px 14px; cursor: pointer; align-items: baseline; border-left: 3px solid transparent; }
+nav .item:hover { background: var(--bg); }
+nav .item.sel { background: var(--sel); border-left-color: var(--accent); }
+nav .item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+nav .item .pts { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+nav .item .w { color: var(--warn); }
+nav .total { padding: 10px 14px; border-top: 1px solid var(--line); margin-top: 6px; font-weight: 600;
+  display: flex; justify-content: space-between; }
+
+#editor { padding: 14px 18px 60px; }
+#editor h2 { margin: 0 0 2px; font-size: 16px; }
+.qhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.qhead .meta { color: var(--muted); font-size: 12px; }
+.field { margin-bottom: 14px; }
+.field > label { display: block; font-weight: 600; font-size: 12.5px; margin-bottom: 4px; }
+.field > label .hint { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.listbox { border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--bg); }
+.item-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: start; padding: 6px;
+  border-radius: 6px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 6px; }
+.tuple { display: grid; gap: 6px; }
+.tuple.answer { grid-template-columns: 125px 1fr; }
+.tuple.answer > .sub:nth-child(n+3) { grid-column: 2; }
+.tuple.pair { grid-template-columns: 1fr 1fr; }
+.sub > span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.frac-pos { border-color: var(--ok) !important; }
+.frac-neg { border-color: var(--bad) !important; }
+.addkw { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 18px; color: var(--muted); font-size: 12px; }
+.check { display: flex; align-items: center; gap: 6px; }
+
+aside { border-left: 1px solid var(--line); padding: 14px 18px 60px; }
+aside h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.qprev { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.qprev .top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.qprev .qname { font-weight: 600; }
+.qtext img { max-width: 100%; height: auto; }
+.qtext code { background: var(--code); padding: 0 3px; border-radius: 3px; }
+.ans { display: grid; grid-template-columns: 58px 1fr; gap: 6px 10px; margin-top: 10px; }
+.ans .f { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; padding-top: 2px; }
+.ans .f.pos { color: var(--ok); font-weight: 600; } .ans .f.neg { color: var(--bad); } .ans .f.zero { color: var(--muted); }
+.ans .fb { color: var(--muted); font-size: 12px; }
+.box { margin-top: 12px; padding: 8px 10px; border-radius: 6px; background: var(--code); font-size: 13px; }
+.box b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 2px; }
+.warnbox { margin-top: 12px; padding: 8px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+.blank { background: var(--ok-bg); color: var(--ok); border: 1px dashed var(--ok); border-radius: 4px; padding: 0 4px; white-space: nowrap; cursor: help; }
+.blank.bad { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+table.pairs { border-collapse: collapse; margin-top: 10px; width: 100%; font-size: 13px; }
+table.pairs td { border-top: 1px solid var(--line); padding: 4px 6px; vertical-align: top; }
+details { margin-top: 16px; } summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; background: var(--code); padding: 8px; border-radius: 6px; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+@media (max-width: 1000px) { main { grid-template-columns: 200px 1fr; } aside { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="file" id="fname">…</span><span class="path" id="fpath"></span>
+  <span class="spacer"></span>
+  <span class="pill" id="status">lädt…</span>
+  <button id="undo" title="Letzte gespeicherte Änderung rückgängig machen">↶ Rückgängig</button>
+  <button id="regen" title="Generator erneut ausführen">⟳ Neu generieren</button>
+  <button id="save" class="primary" title="Speichern und XML neu erzeugen (Strg/⌘+S)">Speichern</button>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <nav id="list"></nav>
+  <section id="editor"></section>
+  <aside id="preview"></aside>
+</main>
+<script>
+const PARAM = {
+  name: "Name", html: "Fragetext", answers: "Antworten", feedback: "Lösung / allgemeines Feedback",
+  points: "Punkte", single: "Nur eine Antwort richtig", shuffle: "Antworten mischen", correct: "Aussage ist wahr",
+  value: "Richtiger Wert", tol: "Toleranz", alt_answers: "Weitere akzeptierte Werte", graderinfo: "Bewertungshinweis",
+  lines: "Zeilen im Antwortfeld", pairs: "Zuordnungen", distractors: "Zusätzliche falsche Zuordnungen", image: "Bild",
+  path: "Kategorie", info: "Kategorie-Info", case_sensitive: "Groß-/Kleinschreibung beachten",
+  template: "Antwortvorlage", fb_true: "Feedback bei „Wahr“", fb_false: "Feedback bei „Falsch“", numbering: "Nummerierung",
+};
+const HTML_PARAMS = new Set(["html", "feedback", "graderinfo", "info", "template", "fb_true", "fb_false"]);
+const TUPLES = {
+  answers: { cls: "answer", labels: ["Bewertung %", "Antwort", "Feedback zu dieser Antwort"] },
+  pairs: { cls: "pair", labels: ["Frage / Begriff", "Passende Antwort"] },
+  alt_answers: { cls: "answer", labels: ["Wert", "Toleranz", "Bewertung %", "Feedback"] },
+};
+const TYPES = { multichoice: "Multiple Choice", truefalse: "Wahr/Falsch", shortanswer: "Kurzantwort",
+  numerical: "Numerisch", essay: "Freitext", matching: "Zuordnung", cloze: "Lückentext", category: "Kategorie" };
+
+let S = null, sel = parseInt(location.hash.replace("#q=", "")) || 0, busy = false, warnedHash = null;
+const dirty = new Map();
+const $ = (id) => document.getElementById(id);
+
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "html") el.innerHTML = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null) el.append(k);
+  return el;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => (Math.round(n * 100) / 100).toLocaleString("de-AT");
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.status = r.status; throw e; }
+  return j;
+}
+
+function banner(msg, kind = "bad", action) {
+  const b = $("banner");
+  if (!msg) { b.hidden = true; return; }
+  b.className = kind; b.hidden = false; b.replaceChildren(h("span", {}, msg));
+  if (action) b.append(h("button", { class: "small", onclick: action[1] }, action[0]));
+  b.append(h("span", { class: "spacer" }), h("button", { class: "small", onclick: () => banner(null) }, "✕"));
+}
+
+function setStatus() {
+  const st = $("status");
+  if (busy) { st.className = "pill"; st.textContent = "generiere…"; return; }
+  if (dirty.size) { st.className = "pill warn"; st.textContent = `${dirty.size} ungespeicherte Änderung(en)`; return; }
+  const run = S?.run || {};
+  if (S?.parse_error) { st.className = "pill bad"; st.textContent = "Syntaxfehler"; }
+  else if (!run.ok) { st.className = "pill bad"; st.textContent = "Generator fehlgeschlagen"; }
+  else if (run.validator && !run.validator.ok) { st.className = "pill bad"; st.textContent = "Validator: Fehler"; }
+  else { st.className = "pill ok"; st.textContent = `XML aktuell · ${run.seconds}s`; }
+  $("save").disabled = !dirty.size;
+  $("undo").disabled = !S?.can_undo;
+}
+
+// ── state handling ───────────────────────────────────────────────────────────
+async function load(path = "/api/state", body) {
+  busy = true; setStatus();
+  try { S = await api(path, body); dirty.clear(); render(); }
+  catch (e) { banner(e.message); }
+  finally { busy = false; setStatus(); }
+}
+
+async function edit(ops) {
+  busy = true; setStatus();
+  try {
+    S = await api("/api/edit", { hash: S.hash, ops });
+    dirty.clear(); banner(null); render();
+    if (!S.run.ok) banner("Gespeichert, aber der Generator ist fehlgeschlagen — siehe Ausgabe rechts unten.");
+    return true;
+  } catch (e) {
+    if (e.status === 409) banner(e.message + " Deine ungespeicherten Änderungen würden sie überschreiben.", "warn",
+      ["Neu laden (Änderungen verwerfen)", () => { banner(null); load(); }]);
+    else banner(e.message);
+    return false;
+  } finally { busy = false; setStatus(); }
+}
+
+const save = () => dirty.size ? edit([...dirty.values()]) : Promise.resolve(true);
+async function structural(op, newSel) {
+  if (dirty.size && !(await save())) return;
+  op.id = S.questions[sel]?.id ?? op.id;
+  if (await edit([op]) && newSel != null) { sel = Math.max(0, Math.min(newSel, S.questions.length - 1)); render(); }
+}
+async function nodeOp(op) {
+  if (dirty.size) {
+    banner("Bitte zuerst speichern — Einträge hinzufügen/entfernen ändert die Struktur des Skripts.", "warn",
+      ["Jetzt speichern", async () => { banner(null); await save(); }]);
+    return;
+  }
+  edit([op]);
+}
+
+function markDirty(node, kind, value, el) {
+  const orig = node.kind === "num" ? String(node.value) : node.value;
+  if (value === orig) { dirty.delete(node.id); el?.classList.remove("dirty-field"); }
+  else { dirty.set(node.id, { op: "set", id: node.id, kind, value }); el?.classList.add("dirty-field"); }
+  setStatus();
+}
+
+// ── preview lookup ───────────────────────────────────────────────────────────
+function previews() {
+  const pq = S?.run?.preview?.questions || [];
+  const byName = new Map(pq.map((p) => [p.name, p]));
+  const srcQs = S.questions.filter((q) => q.builder !== "category");
+  return (q) => {
+    if (q.builder === "category") return null;
+    if (q.name != null && byName.has(q.name)) return byName.get(q.name);
+    const i = srcQs.indexOf(q);  // fall back to position for computed names
+    return pq.length === srcQs.length ? pq[i] : null;
+  };
+}
+
+// ── rendering ────────────────────────────────────────────────────────────────
+function render() {
+  if (!S) return;
+  const parts = S.file.split("/");
+  $("fname").textContent = parts.at(-1);
+  $("fpath").textContent = parts.slice(0, -1).join("/");
+  document.title = `${parts.at(-1)} · Moodle Quiz Editor`;
+  if (sel >= S.questions.length) sel = Math.max(0, S.questions.length - 1);
+  history.replaceState(null, "", "#q=" + sel);
+  if (S.parse_error) banner(S.parse_error + " — bitte im Editor korrigieren, danach lädt die Ansicht neu.");
+  renderList(); renderEditor(); renderPreview(); setStatus();
+}
+
+function renderList() {
+  const pv = previews(), nav = $("list");
+  nav.replaceChildren();
+  S.questions.forEach((q, i) => {
+    if (q.builder === "category") {
+      const path = q.args.find((a) => a.param === "path")?.node;
+      nav.append(h("div", { class: "cat", title: "Zeile " + q.line, onclick: () => { sel = i; render(); },
+        style: "cursor:pointer" }, path?.value ?? "Kategorie"));
+      return;
+    }
+    const p = pv(q);
+    const warn = !p || p.warnings.length;
+    nav.append(h("div", { class: "item" + (i === sel ? " sel" : ""), onclick: () => { sel = i; render(); } },
+      h("span", { class: "nm", title: q.name ?? "" }, q.name ?? `${TYPES[q.builder]} (Zeile ${q.line})`),
+      warn ? h("span", { class: "w", title: p ? p.warnings.join("\n") : "keine Vorschau" }, "⚠") : null,
+      h("span", { class: "pts" }, p ? fmt(p.points) + " P" : "–")));
+  });
+  const total = S.run?.preview?.total;
+  if (total != null) nav.append(h("div", { class: "total" }, h("span", {}, "Gesamt"), h("span", {}, fmt(total) + " P")));
+  if (!S.questions.length) nav.append(h("div", { class: "empty" }, "Keine Fragen gefunden"));
+}
+
+function fieldInput(node, param) {
+  if (node.kind === "bool") {
+    const cb = h("input", { type: "checkbox" });
+    cb.checked = node.value;
+    cb.addEventListener("change", () => markDirty(node, "bool", cb.checked, cb.parentElement));
+    return h("label", { class: "check" }, cb, node.value ? "ja" : "nein");
+  }
+  if (node.kind === "num") {
+    const inp = h("input", { type: "text", class: "code", value: node.value, inputmode: "decimal" });
+    inp.addEventListener("input", () => markDirty(node, "num", inp.value, inp));
+    if (param === "answers" || param === "alt_answers") colorFrac(inp);
+    return inp;
+  }
+  if (node.kind === "str") {
+    const long = HTML_PARAMS.has(param) || node.value.length > 70 || node.value.includes("\n");
+    const el = long ? h("textarea", { rows: 1 }) : h("input", { type: "text" });
+    el.value = node.value;
+    el.addEventListener("input", () => { markDirty(node, "str", el.value, el); if (long) grow(el); });
+    if (long) requestAnimationFrame(() => grow(el));
+    return el;
+  }
+  if (node.kind === "expr") {
+    const short = !node.value.includes("\n") && node.value.length < 50;
+    const ta = h(short ? "input" : "textarea", { type: short ? "text" : null, class: "code", rows: 1,
+      spellcheck: "false", title: "Python-Ausdruck — wird 1:1 ins Skript übernommen" });
+    ta.value = node.value;
+    ta.addEventListener("input", () => { markDirty(node, "expr", ta.value, ta); if (!short) grow(ta); });
+    if (!short) requestAnimationFrame(() => grow(ta));
+    return ta;
+  }
+  return listInput(node, param);
+}
+
+function colorFrac(inp) {
+  const upd = () => {
+    const v = parseFloat(inp.value.replace(",", "."));
+    inp.classList.toggle("frac-pos", v > 0); inp.classList.toggle("frac-neg", v < 0);
+  };
+  upd(); inp.addEventListener("input", upd);
+}
+
+function listInput(node, param) {
+  const box = h("div", { class: "listbox" });
+  const spec = TUPLES[param];
+  node.items.forEach((item, idx) => {
+    let body;
+    if (item.kind === "tuple" && spec) {
+      body = h("div", { class: "tuple " + spec.cls }, item.items.map((sub, j) =>
+        h("div", { class: "sub" }, h("span", {}, spec.labels[j] ?? `#${j + 1}`), fieldInput(sub, param))),
+        param === "answers" && item.items.length === 2 ? h("div", { class: "sub" },
+          h("button", { class: "small", onclick: () => nodeOp({ op: "tuple_add_str", id: item.id }) },
+            "+ Feedback zu dieser Antwort")) : null);
+    } else body = fieldInput(item, param);
+    box.append(h("div", { class: "item-row" }, body,
+      h("button", { class: "small danger", title: "Eintrag entfernen",
+        onclick: () => nodeOp({ op: "list_remove", id: node.id, index: idx }) }, "✕")));
+  });
+  box.append(h("button", { class: "small", onclick: () => nodeOp({ op: "list_append", id: node.id }),
+    title: "Kopiert den letzten Eintrag" }, "+ Eintrag"));
+  return box;
+}
+
+function grow(el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight + 2, 520) + "px"; }
+
+function renderEditor() {
+  const ed = $("editor"), q = S.questions[sel];
+  ed.replaceChildren();
+  if (!q) { ed.append(h("div", { class: "empty" }, "Keine Frage ausgewählt")); return; }
+  const types = Object.keys(TYPES).filter((t) => t !== "category");
+  const ins = h("select", { title: "Neue Frage nach dieser einfügen" },
+    h("option", { value: "" }, "+ Neue Frage danach…"), types.map((t) => h("option", { value: t }, TYPES[t])));
+  ins.addEventListener("change", () => { if (ins.value) structural({ op: "insert", builder: ins.value }, sel + 1); });
+  ins.disabled = !q.can_move; ins.style.width = "auto";
+  ed.append(h("div", { class: "qhead" },
+    h("div", { style: "flex:1;min-width:200px" }, h("h2", {}, TYPES[q.builder] ?? q.builder),
+      h("div", { class: "meta" }, `${q.builder}(…) · Zeile ${q.line}`)),
+    h("button", { disabled: !q.can_up, title: "Nach oben", onclick: () => structural({ op: "move", dir: "up" }, sel - 1) }, "↑"),
+    h("button", { disabled: !q.can_down, title: "Nach unten", onclick: () => structural({ op: "move", dir: "down" }, sel + 1) }, "↓"),
+    h("button", { disabled: !q.can_move, onclick: () => structural({ op: "duplicate" }, sel + 1) }, "Duplizieren"),
+    h("button", { class: "danger", disabled: !q.can_move, onclick: () => {
+      if (confirm(`„${q.name ?? q.builder}“ wirklich löschen?`)) structural({ op: "delete" }, sel);
+    } }, "Löschen"), ins));
+  if (!q.can_move) ed.append(h("p", { class: "meta" },
+    "Verschieben/Löschen geht nur, wenn die Frage als eigene Anweisung (qs.append(...)) oder als Listeneintrag steht."));
+  for (const a of q.args) {
+    const hint = a.node.kind === "expr" ? "Python-Ausdruck" :
+      a.param === "html" && q.builder === "cloze" ? "Lücken: {1:SHORTANSWER:%100%Antwort}" :
+      HTML_PARAMS.has(a.param) ? "HTML" : null;
+    ed.append(h("div", { class: "field" },
+      h("label", {}, PARAM[a.param] ?? a.param, hint ? h("span", { class: "hint" }, hint) : null),
+      fieldInput(a.node, a.param)));
+  }
+  if (q.missing.length) {
+    ed.append(h("div", { class: "addkw" }, "Ergänzen:",
+      q.missing.map((k) => h("button", { class: "small", onclick: () => structural({ op: "add_kw", key: k }) },
+        "+ " + (PARAM[k] ?? k)))));
+  }
+}
+
+function renderPreview() {
+  const pv = previews(), q = S.questions[sel], aside = $("preview");
+  aside.replaceChildren(h("h3", {}, "Vorschau (aus dem erzeugten XML)"));
+  const p = q && pv(q);
+  if (q?.builder === "category") aside.append(h("div", { class: "empty" }, "Kategorie-Marker: alle folgenden Fragen werden hier importiert."));
+  else if (!p) aside.append(h("div", { class: "empty" }, S.run?.ok ? "Keine passende Frage im XML gefunden." : "Keine Vorschau — der Generator ist fehlgeschlagen."));
+  else aside.append(previewCard(p));
+
+  const run = S.run || {};
+  const det = h("details", { open: !run.ok || (run.validator && !run.validator.ok) },
+    h("summary", {}, `Generator-Ausgabe → ${run.xml ?? ""}`), h("pre", {}, run.output || "(keine Ausgabe)"));
+  if (run.validator) det.append(h("b", {}, "Validator"), h("pre", {}, run.validator.output));
+  aside.append(det);
+}
+
+function previewCard(p) {
+  const card = h("div", { class: "qprev" },
+    h("div", { class: "top" }, h("span", { class: "qname" }, p.name),
+      h("span", { class: "pill" }, `${TYPES[p.type] ?? p.type} · ${fmt(p.points)} P`)),
+    h("div", { class: "qtext", html: p.text }));
+  const fcls = (f) => (f > 0 ? "pos" : f < 0 ? "neg" : "zero");
+  if (p.type === "multichoice" || p.type === "shortanswer") {
+    card.append(h("div", { class: "ans" }, p.answers.map((a) => [
+      h("div", { class: "f " + fcls(a.fraction) }, `${fmt(a.fraction)} %`),
+      h("div", {}, h("div", { html: p.type === "multichoice" ? a.text : esc(a.text) }),
+        a.feedback ? h("div", { class: "fb", html: a.feedback }) : null)])));
+  } else if (p.type === "numerical") {
+    card.append(h("div", { class: "ans" }, p.answers.map((a) => [
+      h("div", { class: "f " + fcls(a.fraction) }, `${fmt(a.fraction)} %`),
+      h("div", {}, `${a.text} ± ${a.tolerance || 0}`)])));
+  } else if (p.type === "truefalse") {
+    const right = p.answers.find((a) => a.fraction === 100);
+    card.append(h("div", { class: "box" }, h("b", {}, "Richtige Antwort"), right?.text === "true" ? "Wahr" : "Falsch"));
+  } else if (p.type === "matching") {
+    card.append(h("table", { class: "pairs" }, p.pairs.map((x) =>
+      h("tr", {}, h("td", { html: x.q || "<i>(Ablenker)</i>" }), h("td", {}, "→ " + x.a)))));
+  } else if (p.type === "essay" && p.graderinfo) {
+    card.append(h("div", { class: "box" }, h("b", {}, "Bewertungshinweis"), h("div", { html: p.graderinfo })));
+  }
+  if (p.feedback) card.append(h("div", { class: "box" }, h("b", {}, "Lösung / Feedback"), h("div", { html: p.feedback })));
+  if (p.warnings.length) card.append(h("div", { class: "warnbox" }, p.warnings.map((w) => h("div", {}, "⚠ " + w))));
+  return card;
+}
+
+// ── wiring ───────────────────────────────────────────────────────────────────
+$("save").onclick = () => save();
+$("undo").onclick = async () => {
+  if (dirty.size && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+  load("/api/undo", {});
+};
+$("regen").onclick = () => load("/api/regenerate", {});
+document.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); save(); }
+});
+window.addEventListener("beforeunload", (e) => { if (dirty.size) e.preventDefault(); });
+
+// Pick up changes made outside the editor (VS Code, Claude, git checkout…).
+setInterval(async () => {
+  if (busy || !S) return;
+  try {
+    const { hash } = await api("/api/hash");
+    if (hash === S.hash || hash === warnedHash) return;
+    if (!dirty.size) load();
+    else warnedHash = hash, banner("Die Datei wurde außerhalb des Editors geändert.", "warn",
+      ["Neu laden (Änderungen verwerfen)", () => { banner(null); load(); }]);
+  } catch { /* server gone */ }
+}, 2000);
+
+load();
+</script>
+</body>
+</html>

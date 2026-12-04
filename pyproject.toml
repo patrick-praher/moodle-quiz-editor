@@ -1,0 +1,19 @@
+[project]
+name = "moodle-quiz-editor"
+version = "0.1.0"
+description = "Edit Python scripts that generate Moodle XML quizzes in a local browser UI, then regenerate the XML"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Patrick Praher" }]
+dependencies = []
+
+[project.scripts]
+mqedit = "moodle_quiz_editor.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moodle_quiz_editor"]
