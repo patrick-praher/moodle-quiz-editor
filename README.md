@@ -90,6 +90,22 @@ The template and SKILL.md refer to the helper library at
 `~/.claude-pabs/skills/moodle-exam/scripts`. If your skills are somewhere else, change that
 path. Exam folder conventions and example paths in SKILL.md match the author's repositories.
 
+## Claude Code skill `moodle-quiz-setup`
+
+[`skill/moodle-quiz-setup/`](skill/moodle-quiz-setup) is the follow-up skill: with
+the Claude in Chrome browser extension it imports the generated XML into the course
+question bank and creates one quiz per class with standard exam settings (opening time,
+30-minute limit, one attempt, group restriction, no feedback or points until manually graded,
+one question per page, shuffled questions and answers). Each quiz draws a fixed number of
+random questions per topic, plus fixed questions such as an essay. The generator has to put
+each topic into its own category for this; SKILL.md describes how.
+
+```bash
+cp -R skill/moodle-quiz-setup ~/.claude/skills/
+```
+
+Course, group and question bank IDs are looked up in Moodle every time, not stored in the skill.
+
 ## Development
 
 ```bash
